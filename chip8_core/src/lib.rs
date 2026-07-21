@@ -115,7 +115,88 @@ impl Chip8 {
         let digit3 = (op & 0x00F0) >> 4;
         let digit4 = op & 0x000F;
 
+        // where N refers to an arbitary number
+
         match (digit1, digit2, digit3, digit4) {
+            (0, 0, 0, 0) => return,
+            (0, 0, 0xE, 0) => {
+                // CLS
+                self.screen = [false; SCREEN_WIDTH * SCREEN_HEIGHT];
+            }
+            (0, 0, 0xE, 0xE) => {
+                // RET
+                let ret_addr = self.pop();
+                self.pc = ret_addr;
+            }
+            (1, _, _, _) => {
+                // 1NNN
+                // JP NNN
+                let nnn = op & 0xFFF;
+                self.pc = nnn;
+            }
+            (2, _, _, _) => {
+                // 2NNN
+                // CALL NNN
+                let nnn = op & 0xFFF;
+                self.push(self.pc);
+                self.pc = nnn;
+            }
+            (3, _, _, _) => {
+                // 3XNN
+                // SE VX NN
+                let x = digit2 as usize;
+                let nn = (op & 0xFF) as u8;
+                if self.v_registers[x] == nn {
+                    self.pc += 2;
+                }
+            }
+            (4, _, _, _) => {
+                // 4XNN
+                // SNE VX NN
+                let x = digit2 as usize;
+                let nn = (op & 0xFF) as u8;
+                if self.v_registers[x] != nn {
+                    self.pc += 2;
+                }
+            }
+            (5, _, _, 0) => {
+                // 5XY0
+                // SE VX VY
+                let x = digit2 as usize;
+                let y = digit3 as usize;
+                if self.v_registers[x] == self.v_registers[y] {
+                    self.pc += 2;
+                }
+            }
+            (6, _, _, _) => {
+                // 6XNN
+                // LD VX, NN
+                let x = digit2 as usize;
+                let nn = (op & 0xFF) as u8;
+                self.v_registers[x] = nn;
+            }
+            (7, _, _, _) => {
+                // 7XNN
+                // ADD VX, NN
+                let x = digit2 as usize;
+                let nn = (op & 0xFF) as u8;
+                self.v_registers[x].wrapping_add(nn);
+            }
+            (8, _, _, 0) => {
+                // 8XY0
+                // LD VX, VY
+                let x = digit2 as usize;
+                let y = digit3 as usize;
+                self.v_registers[x] = self.v_registers[y];
+            }
+            (8, _, _, 1) => {
+                // 8XY1
+                // OR VX, VY
+                let x = digit2 as u8;
+                let y = digit3 as u8;
+                let res = x | y;
+                self.v_registers[x as usize] = res;
+            }
             (_, _, _, _) => unimplemented!("Unimplemented opcode: {}", op),
         }
     }
